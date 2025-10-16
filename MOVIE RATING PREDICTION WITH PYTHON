@@ -1,0 +1,206 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+%matplotlib inline
+from scipy import stats
+import seaborn as sns
+
+from sklearn.preprocessing import OneHotEncoder, MinMaxScaler
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import GridSearchCV
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import GradientBoostingRegressor
+
+# preview the dataset
+df = pd.read_csv('/IMDb Movies India.csv.zip', encoding='ISO-8859-1')
+df.head()
+
+# get summary statistics of the datset
+df.describe()
+#get information about the dataset
+df.info()
+df.dtypes
+df.shape
+#Data Preparation
+df.isna().sum()
+
+#Dealing with the missing values
+df.dropna(subset=['Rating'], inplace=True)
+df.isna().sum()
+df['Genre'].fillna('Unknown', inplace=True)
+df.isna().sum()
+
+# Extract numeric values from 'Duration' and convert to integers
+df['Duration'] = df['Duration'].str.extract(r'(\d+)').astype(float)
+
+# Impute missing values in 'Duration' with the median
+df['Duration'].fillna(df['Duration'].median(), inplace=True)
+df.dropna(subset=['Actor 1', 'Actor 2', 'Actor 3'], inplace=True)
+df.isna().sum()
+
+#Check for duplicates
+df.dtypes
+df['Year'] = df['Year'].str.extract(r'(\d+)').astype(int)
+df['Votes'] = df['Votes'].str.extract(r'(\d+)').astype(int)
+df.dtypes
+# preview the clean dataset
+df.head()
+#Check for outliers and remove them
+# Set the dark_background style
+plt.style.use('dark_background')
+
+# Define the numerical columns you want to check for outliers
+numerical_columns = ['Year', 'Votes']
+
+# Create box plots before removing outliers
+plt.figure(figsize=(10, 6))
+plt.suptitle('Box Plots Before Removing Outliers', fontsize=16)
+
+for i, column in enumerate(numerical_columns, 1):
+    plt.subplot(2, 2, i)
+    df.boxplot(column=[column])
+    plt.title(f'{column}')
+
+plt.tight_layout()
+plt.show()
+
+# Calculate z-scores for numerical columns
+z_scores = pd.DataFrame()
+for column in numerical_columns:
+    z_scores[column] = (df[column] - df[column].mean()) / df[column].std()
+
+# Set a z-score threshold to identify outliers (e.g., 2 or -2 for a 95% confidence interval)
+z_score_threshold = 2
+
+# Identify outliers based on z-scores
+outliers = z_scores[(z_scores.abs() > z_score_threshold).any(axis=1)]
+
+# Display the number of rows with outliers before removal
+print("Number of rows with outliers before removal:", len(outliers))
+
+# Remove outliers and create a new DataFrame (df_cleaned)
+df = df[~((z_scores.abs() > z_score_threshold).any(axis=1))]
+
+# Create box plots after removing outliers
+plt.figure(figsize=(10, 6))
+plt.suptitle('Box Plots After Removing Outliers', fontsize=16)
+
+for i, column in enumerate(numerical_columns, 1):
+    plt.subplot(2, 2, i)
+    df.boxplot(column=[column])
+    plt.title(f'{column}')
+
+plt.tight_layout()
+plt.show()
+
+# Display the number of rows after removing outliers
+print("Number of rows after removing outliers:", len(df))
+#Exploratory Data Analysis
+# rating analysis
+plt.figure(figsize=(10, 6))
+sns.histplot(data=df, x='Rating', bins=30, kde=True)
+plt.title('Distribution of Movie Ratings')
+plt.xlabel('Rating')
+plt.ylabel('Frequency')
+plt.show()
+#votes Analysis
+# Votes Analysis
+plt.figure(figsize=(10, 6))
+sns.histplot(data=df, x='Votes', bins=30, kde=True)
+plt.title('Distribution of Votes')
+plt.xlabel('Number of Votes')
+plt.ylabel('Frequency')
+plt.show()
+#Top 10 Directors with the Most Movies Directed
+# Count the number of movies directed by each director
+director_counts = df['Director'].value_counts()
+
+# Select the top 10 directors with the most movies directed
+top_10_directors = director_counts.head(10)
+
+# Create a bar plot to visualize the top 10 directors with the most movies directed
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_directors.index, top_10_directors.values),
+plt.title('Top 10 Directors with the Most Movies Directed')
+plt.xlabel('Director')
+plt.ylabel('Number of Movies Directed')
+plt.xticks(rotation=90)
+plt.show()
+#Top 10 Highly Rated Movie Genres
+# Count the number of movies directed by each director
+director_counts = df['Director'].value_counts()
+
+# Select the top 10 directors with the most movies directed
+top_10_directors = director_counts.head(10)
+
+# Create a bar plot to visualize the top 10 directors with the most movies directed
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_directors.index, top_10_directors.values),
+plt.title('Top 10 Directors with the Most Movies Directed')
+plt.xlabel('Director')
+plt.ylabel('Number of Movies Directed')
+plt.xticks(rotation=90)
+plt.show()
+#Top 10 Years with Highest Average Ratings
+# Filter the DataFrame for the most recent 20 years
+recent_years = df[df['Year'] >= (max(df['Year']) - 19)]
+
+# Calculate the average rating per year
+average_ratings = recent_years.groupby('Year')['Rating'].mean().reset_index()
+
+# Sort the DataFrame by average rating in descending order and select the top 10 years
+top_10_years = average_ratings.nlargest(10, 'Rating')
+
+# Plot the top 10 years and their average ratings
+plt.figure(figsize=(10, 6))
+plt.bar(top_10_years['Year'], top_10_years['Rating'])
+plt.xlabel('Year')
+plt.ylabel('Average Rating')
+plt.title('Top 10 Years with Highest Average Ratings (Recent 20 Years)')
+plt.xticks(top_10_years['Year'])
+plt.show()
+#Duration vs Rating
+plt.figure(figsize=(10, 6))
+plt.scatter(df['Duration'], df['Rating'], alpha=0.5, color='blue')
+plt.xlabel('Duration (minutes)')
+plt.ylabel('Rating')
+plt.title('Duration vs Rating')
+plt.show()
+#Pairplot
+# Select the numerical variables for the pair plot
+numerical_columns = df.select_dtypes(include=['number'])
+
+# Create a pair plot for the numerical variables
+sns.pairplot(numerical_columns)
+plt.show()
+#Data Preprocessing
+X = df.drop('Rating', axis=1)
+y = df['Rating']
+X.head()
+#Scaling Numerical Features
+# Specify the numerical columns to be scaled
+numerical_columns = ['Year', 'Duration', 'Votes']
+
+# Initialize the StandardScaler
+scaler = MinMaxScaler()
+
+# Fit and transform the selected numerical columns
+X_numeric_scaled = scaler.fit_transform(X[numerical_columns])
+
+# Create a DataFrame for the scaled features
+X_numeric_scaled_df = pd.DataFrame(X_numeric_scaled, columns=numerical_columns)
+X_numeric_scaled_df.head()
+
+#Scaling y
+# Instantiate StandardScaler
+scaler = MinMaxScaler()
+
+# Reshape 'Rating' to a 2D array for StandardScaler
+y_scaled = scaler.fit_transform(df['Rating'].values.reshape(-1, 1))
+
+# Convert 'y_scaled' back to a DataFrame
+y = pd.DataFrame(y_scaled, columns=['Rating'])
+y
+
